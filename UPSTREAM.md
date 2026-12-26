@@ -1,5 +1,34 @@
 # 上游同步记录
 
+## 2026-12-26：2.0.7-Lain
+
+核对范围：[7093013…d8cf8516](https://github.com/jellyfin/jellyfin-desktop/compare/7093013...d8cf8516)（上游 `master` 截至 2026-12-20），并一并适配同期未合并的高价值 PR。
+
+### 已合并上游 PR 处理
+
+| 上游 PR | 本分支处理 |
+| --- | --- |
+| [#1341](https://github.com/jellyfin/jellyfin-desktop/pull/1341) | 在 Windows 上查询系统鼠标/触屏能力并注入 `--blink-settings`，修复首页横向媒体栏缺少左右箭头和无法鼠标拖拽；收口至 `ChromiumFlags` 并保留用户自定义参数。 |
+| [#1388](https://github.com/jellyfin/jellyfin-desktop/pull/1388) | 调整 `getDeviceProfile()` 顺序，使 `force_transcode_hdr` 优先于 `force_transcode_dovi`，修复同时开启时 HDR10 未转码色调映射的问题。 |
+| [#1362](https://github.com/jellyfin/jellyfin-desktop/pull/1362) | 在客户端设置新增 Web 界面 GPU 加速、GPU 合成、GPU 光栅化选项（光栅化默认 `default` 与上游一致），统一经 `ChromiumFlags` 处理且环境变量优先。 |
+| [#1321](https://github.com/jellyfin/jellyfin-desktop/pull/1321) | 在 `CompleteBundleWin.cmake.in` 中显式部署 `QtWebEngine/ControlsDelegates` 作为跨 Qt 版本（含回退 Qt 6.11.3 / 6.9.3）的兜底。 |
+| [#1375](https://github.com/jellyfin/jellyfin-desktop/pull/1375)、[#1383](https://github.com/jellyfin/jellyfin-desktop/pull/1383) | 链接 `Qt6::GuiPrivate` 并引入 `<QtGui/qpa/qplatformwindow_p.h>`；仅当 Windows 显式启用 `Use OpenGL` 路径时应用 `setHasBorderInFullScreen(true)` 修复 Win11 HDR 全屏闪屏，Direct3D 11 路径保持无边框。 |
+| [#1380](https://github.com/jellyfin/jellyfin-desktop/pull/1380) | 扩展 `PopupFixer` 匹配 Qt >= 6.11 的 `Tool`/`Popup`/`ToolTip` 且带 `WindowDoesNotAcceptFocus` 的下拉弹窗，清空完整 `WindowType_Mask` 后再设为 `Qt::Popup`。 |
+| [#1313](https://github.com/jellyfin/jellyfin-desktop/pull/1313)、[#1323](https://github.com/jellyfin/jellyfin-desktop/pull/1323)、[#1329](https://github.com/jellyfin/jellyfin-desktop/pull/1329)、[#1369](https://github.com/jellyfin/jellyfin-desktop/pull/1369)、[#1384](https://github.com/jellyfin/jellyfin-desktop/pull/1384) | 本分支已包含或实现更优：内置 `external/mpvqt` 已含 v1.2.1 全部 C++ 改动并保留 4 处 `freeNode` 内存泄漏修复，不以 submodule 覆盖；已包含窗口尺寸保留、`setVisible(true)` 唤起保状态、无冗余调试监听器及 `PUBLIC /DELAYLOAD`。跳过纯 macOS（[#1244](https://github.com/jellyfin/jellyfin-desktop/pull/1244)）及上游官方 CI/产物改名（[#1374](https://github.com/jellyfin/jellyfin-desktop/pull/1374)、[#1385](https://github.com/jellyfin/jellyfin-desktop/pull/1385)、[#1387](https://github.com/jellyfin/jellyfin-desktop/pull/1387)、[#1396](https://github.com/jellyfin/jellyfin-desktop/pull/1396)–[#1401](https://github.com/jellyfin/jellyfin-desktop/pull/1401)）。 |
+
+### 同期吸收的未合并 Open PR
+
+| 上游 Open PR | 本分支处理 |
+| --- | --- |
+| [#1311](https://github.com/jellyfin/jellyfin-desktop/pull/1311) | Windows 默认切换至 Direct3D 11 渲染（`MpvD3D11Item`/`MpvD3D11VideoItem`）并新增 NVIDIA RTX / Intel 视频超分辨率（`super_resolution`）；保留 `main.useOpenGL`（或 `JELLYFIN_USE_OPENGL=1`）一键回退 OpenGL，且修正 `~MpvD3D11Item()` 析构顺序以配合内置 `MpvHandleManager` 避免双重释放 `mpv_handle`。 |
+| [#1402](https://github.com/jellyfin/jellyfin-desktop/pull/1402) | 融合多服务器切换重构（`serverSwitch.js`、`OriginStorage.qml`、`serverState.ini`、按 origin 隔离 token、删除服务器离线清理与旧版 token 迁移）；将 `serverConnectivityResult` 扩展为 5 参数（保留既有 `requestId` 并在第 5 位附带服务端 `serverId`），完整保留本分支连接超时、取消与隐私日志脱敏加固。 |
+| [#1395](https://github.com/jellyfin/jellyfin-desktop/pull/1395)、[#1405](https://github.com/jellyfin/jellyfin-desktop/pull/1405) | 关闭自动连播且队列仍有下一集时，播完后恢复背景图并移除 `hide-scroll`，修复黑屏与全站滚动锁死。 |
+| [#1360](https://github.com/jellyfin/jellyfin-desktop/pull/1360) | 强制转码 HEVC 时不再将 HEVC 列入转码目标，避免服务端下发 `MaxWidth=0` 导致 4K 无法降分辨率。 |
+| [#1386](https://github.com/jellyfin/jellyfin-desktop/pull/1386) | 区分视频与纯音频播放状态，允许音乐播放时系统正常息屏/进入屏保，并补充 `test_powercomponent` 回归测试。 |
+| [#1361](https://github.com/jellyfin/jellyfin-desktop/pull/1361) | 在客户端设置新增 Web 界面 JavaScript 内存上限（`jsHeapLimit`，默认 `128 MB`，`0` 为不限），经 `ChromiumFlags` 注入 `--js-flags=--max-old-space-size=...` 且用户环境变量优先。 |
+
+另在 `.github/workflows/build-windows.yml` 补充 `pull_request` 触发器，便于 PR 分支自动跑完整 Windows CI 验收。
+
 ## 2026-11-27：2.0.6-Lain
 
 核对范围：[6482a5f…7093013](https://github.com/jellyfin/jellyfin-desktop/compare/6482a5f...7093013)，终点为上游 `v2.1.0-pre2`。
@@ -82,8 +111,8 @@ MPV 固定版本见 `dev/mpv-version.txt`；已发布的 `2.0.4-Lain` 使用发�
 
 ```sh
 git fetch --no-tags upstream master
-git log --first-parent --oneline 70930139f7ef0c59b6ac98e8d0be436953c79083..upstream/master
-git diff 70930139f7ef0c59b6ac98e8d0be436953c79083 upstream/master
+git log --first-parent --oneline d8cf8516b0004a7d2716188bf338173d3220be45..upstream/master
+git diff d8cf8516b0004a7d2716188bf338173d3220be45 upstream/master
 ```
 
 新克隆如未配置上游，先运行

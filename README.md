@@ -24,28 +24,22 @@ The links below are upstream Jellyfin Desktop builds from `master`, not builds o
 
 ## This fork
 
-当前源码版本为 `2.0.6-Lain`（详见 [`VERSION`](VERSION)）。
+当前源码版本为 `2.0.7-Lain`（详见 [`VERSION`](VERSION)）。
 Windows 构建步骤与踩坑记录见 [BUILD-Windows.md](BUILD-Windows.md)。
 
-已核对上游至 [`7093013`](https://github.com/jellyfin/jellyfin-desktop/commit/70930139f7ef0c59b6ac98e8d0be436953c79083)（`v2.1.0-pre2`），按需移植而非整分支合并。
-Windows libmpv 升级到 `20261108-git-55d3feb45c`，修复弱网反复断线后意外跳集；S/PDIF 仅对不能直通的多声道音频加 AC3 编码滤镜。
-保留自定义窗口尺寸，视频退出缓冲时通知网页隐藏转圈；另修正新版 Qt 弹窗、预告片元数据和加载过期音频设备列表的问题。
-前一轮已包含：
-播放进度通知按 100 毫秒媒体时间间隔发送，SyncPlay 仍可读取最近的原生进度；支持 Esc 退出正在播放或暂停的视频全屏，
-修正 Windows 任务栏进度与调试信息，并自动将类型错误的音频设备配置修复为 `auto`。
-切换或结束文件时清空原生进度/时长缓存，重新激活窗口时保留全屏或最大化状态；
-修复日志初始化和轮转可能引发的启动卡死，日志不可写时仍可启动。逐项同步记录见 [UPSTREAM.md](UPSTREAM.md)。
+已核对上游至 [`d8cf8516`](https://github.com/jellyfin/jellyfin-desktop/commit/d8cf8516b0004a7d2716188bf338173d3220be45)（2026-12-20）并同步多组高价值 Open PR，按需移植而非整分支合并：
+- **Windows 渲染与超分**：默认采用 Direct3D 11 渲染（支持 `d3d11va` 零拷贝及 NVIDIA RTX / Intel 视频超分辨率）；客户端设置中的 `Use OpenGL`（或 `JELLYFIN_USE_OPENGL=1`）保留为一键回退路径，并在 OpenGL 路径下应用 Win11 HDR 全屏防闪屏修复。
+- **Web 界面与转码修复**：修复 Windows 首页横向栏缺少左右箭头与无法鼠标拖拽；在客户端设置提供 Web 界面 GPU 加速/合成/光栅化与 JS 堆内存上限（默认 `128 MB`）；修复同时开启强制转码 HDR 与 DOVI 时的覆盖问题、强制转码 HEVC 导致 4K 不降分辨率问题、播完单集黑屏/锁死滚动问题，以及音乐播放时允许系统正常息屏。
+- **多服务器切换与弹窗**：支持按服务器 origin 独立加载网页与隔离登录 token、离线清理已删服务器存储与旧版 token 迁移；扩展 `PopupFixer` 适配 Qt 6.11+ 下拉框，打包显式兜底 `ControlsDelegates`。
+- **沿用既有加固**：保留连接超时/取消/请求 ID/隐私脱敏、Windows libmpv `20261108-git-55d3feb45c`（含非 AVX2 回退）、S/PDIF AC3 滤镜切换、转码音轨映射、SyncPlay 毫秒进度、内置 MpvQt 内存泄漏修复、窗口尺寸与状态保持、日志防死锁及全屏 Esc 退出。逐项同步记录见 [UPSTREAM.md](UPSTREAM.md)。
 
-保留转码音轨映射、SyncPlay 进度单位、零音量与整数音量上报、缓冲事件、字幕延迟保留、
-MPV 初始化时序、重复监听和内置 MpvQt 参数内存泄漏修复，以及 WebEngine 透明层和全屏状态同步。
-Windows 默认构建使用截至 2026-11-14 最新公开正式版 **Qt 6.12.0**；
-配套 **Qt WebEngine 6.140.0** 的官方包已于 2026-11-11 更新并去掉 RC 标记。
+Windows 默认构建使用 **Qt 6.12.0** 与配套 **Qt WebEngine 6.140.0**（官方包构建版本 `6.12.0-0-202611110526`），
 可显式回退至 6.11.3 / 6.9.3。依赖来源和验证记录见 [dev/README.md](dev/README.md#qt-toolchain)，
 播放验收清单见 [CONTRIBUTING.md](CONTRIBUTING.md#playback-acceptance-checklist)。
 
-本轮发布名称与 Git 标签采用 `v2.0.6-Lain自用版`，下载及验证结果见
+本轮发布名称与 Git 标签采用 `v2.0.7-Lain自用版`，下载及验证结果见
 [本仓库 Releases](https://github.com/hellomrli/my-jellyfin/releases)。
-程序内部版本号及安装包文件名使用 `2.0.6-Lain`。`2.0.5-Lain` 只有源码和 CI 构建，没有单独发布标签或 Release。
+程序内部版本号及安装包文件名使用 `2.0.7-Lain`。`2.0.5-Lain` 只有源码和 CI 构建，没有单独发布标签或 Release。
 已发布的 `2.0.4-Lain` 使用发布时标记为 RC 的 WebEngine 包；上述新组件用于本轮构建。
 Windows 安装版和便携版均携带运行库，非 AVX2 回退不再改写安装目录；
 CI 检查打包后的实际播放、静默安装/卸载及回退 DLL。**自动构建和发行包面向 Windows x64 客户端**，

@@ -3,6 +3,7 @@
 #include <QSurfaceFormat>
 #include <QCoreApplication>
 #include <QOpenGLContext>
+#include <QQuickWindow>
 #include <QDebug>
 #include <clocale>
 
@@ -85,9 +86,10 @@ void detectOpenGLEarly()
 /////////////////////////////////////////////////////////////////////////////////////////
 void detectOpenGLLate()
 {
-  // Qt 6 does not support AA_UseOpenGLES - it uses desktop OpenGL by default
-  // No need to force GLES version, let Qt use the native OpenGL
-  qInfo() << "Using native desktop OpenGL (Qt 6)";
+  if (QQuickWindow::graphicsApi() == QSGRendererInterface::Direct3D11)
+    qInfo() << "Using Direct3D 11 (Qt 6)";
+  else
+    qInfo() << "Using native desktop OpenGL (Qt 6)";
 }
 
 #else

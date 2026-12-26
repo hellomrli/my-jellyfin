@@ -9,6 +9,7 @@
 #include <QFile>
 #include <QJsonObject>
 #include <QJsonDocument>
+#include <QQuickWebEngineProfile>
 #include <QNetworkRequest>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
@@ -71,7 +72,7 @@ SystemComponent::SystemComponent(QObject* parent) : ComponentBase(parent), m_pla
     const QString requestId = m_pendingConnectivityRequestId;
     const QString failure = m_connectivityFailure;
     cancelServerConnectivity();
-    emit serverConnectivityResult(url, false, failure, requestId);
+    emit serverConnectivityResult(url, false, failure, requestId, QString());
   });
 
   m_networkManager = new QNetworkAccessManager(this);
@@ -332,11 +333,55 @@ void SystemComponent::resolveUrl(const QString& url, std::function<void(const QS
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////
+void SystemComponent::resetConnections()
+{
+  qInfo() << "Server switch: closing the idle connections of the app";
+
+  // Idle connections keep the old server and TLS setup; the page reload handles the web view
+  m_networkManager->clearConnectionCache();
+
+  emit connectionsReset();
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+void SystemComponent::watchCookies(QObject* profile)
+{
+  // The cookie store can't list cookies, so track them. Only the first call counts.
+  auto* webProfile = qobject_cast<QQuickWebEngineProfile*>(profile);
+  if (m_cookieStore || !webProfile)
+    return;
+  m_cookieStore = webProfile->cookieStore();
+  auto forget = [this](const QNetworkCookie& cookie) {
+    m_cookies.removeIf([&cookie](const QNetworkCookie& other) { return other.hasSameIdentifier(cookie); });
+  };
+  connect(m_cookieStore, &QWebEngineCookieStore::cookieAdded, this, [this, forget](const QNetworkCookie& cookie) {
+    forget(cookie);
+    m_cookies.append(cookie);
+  });
+  connect(m_cookieStore, &QWebEngineCookieStore::cookieRemoved, this, forget);
+  m_cookieStore->loadAllCookies();
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
+void SystemComponent::deleteCookies(const QString& host)
+{
+  if (!m_cookieStore)
+    return;
+  const QList<QNetworkCookie> cookies = m_cookies;
+  for (const QNetworkCookie& cookie : cookies)
+  {
+    // Host-only: cookies of a parent domain may be used by other servers
+    if (cookie.domain() == host)
+      m_cookieStore->deleteCookie(cookie);
+  }
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////
 void SystemComponent::checkServerConnectivity(QString url, QString requestId)
 {
   cancelServerConnectivity();
   if (extractBaseUrl(url).isEmpty() || !QUrl(url).userInfo().isEmpty()) {
-    emit serverConnectivityResult(url, false, QStringLiteral("invalidAddress"), requestId);
+    emit serverConnectivityResult(url, false, QStringLiteral("invalidAddress"), requestId, QString());
     return;
   }
 
@@ -387,11 +432,13 @@ void SystemComponent::runConnectivityAttempt()
       m_connectivityCheckReply = nullptr;
 
       bool success = false;
+      QString serverId;
       if (reply->error() == QNetworkReply::NoError) {
         QByteArray data = reply->readAll();
         QJsonDocument doc = QJsonDocument::fromJson(data);
         if (doc.isObject() && doc.object().contains("Id") && !doc.object()["Id"].toString().isEmpty()) {
           success = true;
+          serverId = doc.object()["Id"].toString();
         } else {
           m_connectivityFailure = QStringLiteral("invalidResponse");
           qWarning() << "checkServerConnectivity: invalid response";
@@ -404,7 +451,7 @@ void SystemComponent::runConnectivityAttempt()
 
       if (success) {
         cancelServerConnectivity();
-        emit serverConnectivityResult(url, success, fullResolvedUrl, requestId);
+        emit serverConnectivityResult(url, success, fullResolvedUrl, requestId, serverId);
       } else {
         m_connectivityRetryTimer->start(CONNECTIVITY_RETRY_INTERVAL_MS);
       }
@@ -603,7 +650,8 @@ QString SystemComponent::getNativeShellScript()
     ":/web-client/extension/inputPlugin.js",
     ":/web-client/extension/updatePlugin.js",
     ":/web-client/extension/connectivityHelper.js",
-    ":/web-client/extension/nativeshell.js"
+    ":/web-client/extension/nativeshell.js",
+    ":/web-client/extension/serverSwitch.js"
   };
 
   cachedScript = jmpInfoDeclaration;

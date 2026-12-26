@@ -170,10 +170,13 @@ endif()
 set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/ui/webview.qml
   PROPERTIES QT_RESOURCE_ALIAS webview.qml
 )
+set_source_files_properties(${CMAKE_CURRENT_SOURCE_DIR}/ui/OriginStorage.qml
+  PROPERTIES QT_RESOURCE_ALIAS OriginStorage.qml
+)
 qt_add_qml_module(${MAIN_TARGET}
   URI Konvergo
   VERSION 1.0
-  QML_FILES ${CMAKE_CURRENT_SOURCE_DIR}/ui/webview.qml
+  QML_FILES ${CMAKE_CURRENT_SOURCE_DIR}/ui/webview.qml ${CMAKE_CURRENT_SOURCE_DIR}/ui/OriginStorage.qml
   NO_RESOURCE_TARGET_PATH
 )
 
@@ -232,6 +235,10 @@ target_link_libraries(jmp_core
   Qt6::Gui
   ${MPVQT_TARGET}
 )
+
+if(WIN32)
+  target_link_libraries(jmp_core Qt6::GuiPrivate)
+endif()
 
 if(LINUX_DBUS)
   target_link_libraries(jmp_core Qt6::DBus)

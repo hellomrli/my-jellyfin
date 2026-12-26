@@ -39,6 +39,7 @@ function fixture(savedVolume = 0.5) {
         userAgent: 'playback-regression-test',
         settings: { video: { default_playback_speed: 1 }, main: { fullscreen: false } }
     };
+    const bodyClasses = new Set();
     const context = {
         console: { log() {}, debug() {}, warn() {}, error() {} },
         setTimeout, clearTimeout, jmpInfo, api: { player: native },
@@ -49,7 +50,11 @@ function fixture(savedVolume = 0.5) {
             },
             createElement() { return { style: {}, classList: { add() {} } }; },
             body: {
-                classList: { add() {}, remove() {} },
+                classList: {
+                    add(name) { bodyClasses.add(name); },
+                    remove(name) { bodyClasses.delete(name); },
+                    contains(name) { return bodyClasses.has(name); }
+                },
                 insertBefore(element) {
                     dialog = element;
                     element.parentNode = { removeChild() { dialog = undefined; } };
@@ -71,7 +76,8 @@ function fixture(savedVolume = 0.5) {
     return {
         video: new context.window._mpvVideoPlayer(dependencies),
         audio: new context.window._mpvAudioPlayer(dependencies),
-        native, signalNames, calls, emitted, settings, selectors, context,
+        native, signalNames, calls, emitted, settings, selectors, context, bodyClasses,
+        get dialog() { return dialog; },
         eventCount(name) { return emitted.filter(event => event.name === name).length; },
         lastCall(name) { return calls.filter(call => call[0] === name).at(-1); }
     };
@@ -372,3 +378,57 @@ for (const kind of ['video', 'audio']) {
         }
     });
 }
+
+test('video: ending without destroying restores backdrop and re-enables page scrolling', async () => {
+    const f = fixture();
+    await f.video.play({ ...options(), fullscreen: true, backdropUrl: 'https://example.invalid/backdrop.jpg' });
+    assert.equal(f.bodyClasses.has('hide-scroll'), true);
+    f.native.playing.emit();
+    assert.equal(f.dialog.style.backgroundImage, '');
+    f.native.finished.emit();
+    assert.equal(f.dialog.style.backgroundImage, "url('https://example.invalid/backdrop.jpg')");
+    assert.equal(f.bodyClasses.has('hide-scroll'), false);
+});
+
+test('device profile: forced HDR transcode is not overridden by DOVI and forced HEVC excludes HEVC target', () => {
+    function loadProfile(videoSettings) {
+        const jmpInfo = {
+            deviceName: 'test', version: '2.0.7-Lain', mode: 'desktop',
+            settings: { main: { enableMPV: true }, audio: { channels: '2.0' }, video: videoSettings }
+        };
+        const ctx = {
+            console: { log() {}, debug() {}, warn() {}, error() {} },
+            window: { jmpInfo },
+            jmpInfo,
+            location: { pathname: '/web/index.html' },
+            document: { addEventListener() {} }
+        };
+        vm.createContext(ctx);
+        vm.runInContext(fs.readFileSync(path.join(__dirname, '../native/nativeshell.js'), 'utf8'), ctx, { filename: 'nativeshell.js' });
+        return JSON.parse(JSON.stringify(ctx.window.NativeShell.AppHost.getDeviceProfile()));
+    }
+
+    const hdrAndDovi = loadProfile({ force_transcode_hdr: true, force_transcode_dovi: true });
+    assert.equal(hdrAndDovi.CodecProfiles.length, 1);
+    assert.deepEqual(hdrAndDovi.CodecProfiles[0].Conditions, [
+        { Condition: 'Equals', Property: 'VideoRangeType', Value: 'SDR' }
+    ]);
+
+    const doviOnly = loadProfile({ force_transcode_hdr: false, force_transcode_dovi: true });
+    assert.equal(doviOnly.CodecProfiles.length, 1);
+    assert.deepEqual(doviOnly.CodecProfiles[0].Conditions, [
+        { Condition: 'NotEquals', Property: 'VideoRangeType', Value: 'DOVI' }
+    ]);
+
+    const forceHevc = loadProfile({
+        force_transcode_hevc: true, allow_transcode_to_hevc: true, prefer_transcode_to_h265: true
+    });
+    const videoTranscode = forceHevc.TranscodingProfiles.find(p => p.Type === 'Video');
+    assert.equal(videoTranscode.VideoCodec, 'h264,mpeg4,mpeg2video');
+
+    const allowHevc = loadProfile({
+        force_transcode_hevc: false, allow_transcode_to_hevc: true, prefer_transcode_to_h265: true
+    });
+    const videoTranscodeHevc = allowHevc.TranscodingProfiles.find(p => p.Type === 'Video');
+    assert.equal(videoTranscodeHevc.VideoCodec, 'h265,hevc,h264,mpeg4,mpeg2video');
+});

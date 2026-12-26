@@ -79,6 +79,12 @@ foreach(COMP ${components})
 	list(APPEND QT6_CFLAGS ${${mod}_EXECUTABLE_COMPILE_FLAGS})
 endforeach(COMP ${components})
 
+# Direct3D 11 video rendering (QRhi) and OpenGL fullscreen HDR workaround
+# (QWindowsWindow::setHasBorderInFullScreen) both require Qt's private Gui headers.
+if(WIN32)
+  find_package(Qt6 REQUIRED COMPONENTS GuiPrivate)
+endif()
+
 if(QT6_CFLAGS)
 	list(REMOVE_DUPLICATES QT6_CFLAGS)
   if(WIN32)

@@ -3,7 +3,18 @@
 
 #include <QString>
 
-QString chromiumFlags(const QString& existing, bool disableGpu, bool disablePinch,
-                      bool ignoreCertificateErrors);
+struct ChromiumFlagsOptions
+{
+  bool disableGpu = false;
+  bool disableGpuCompositing = false;
+  QString gpuRasterization = QStringLiteral("default");
+  bool disablePinch = false;
+  bool ignoreCertificateErrors = false;
+  int jsHeapLimitMB = 0;
+  int primaryPointerType = 0;
+  int availablePointerTypes = 0;
+};
+
+QString chromiumFlags(const QString& existing, const ChromiumFlagsOptions& options);
 
 #endif

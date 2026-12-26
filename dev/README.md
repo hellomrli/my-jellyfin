@@ -24,7 +24,7 @@ labelled **Qt WebEngine 6.140.0**, without an RC suffix. The installer build ver
 is `6.12.0-0-202611110526`, belonging to the Qt 6.12.0 kit. CMake reports Core
 `6.12.0` and WebEngine `6.140.0`; the different version numbers are expected.
 The `2.0.4-Lain` release used the earlier WebEngine RC package; the updated
-package is selected for the `2.0.5-Lain` CI build and `2.0.6-Lain`.
+package is selected for `2.0.5-Lain`, `2.0.6-Lain`, and `2.0.7-Lain`.
 
 Use `install-qt.py`, not plain `aqt install-qt`, with the pinned Python requirements.
 The adapter handles the new Windows base-package path and the versioned WebEngine
@@ -60,7 +60,7 @@ Official references:
 - [Qt 6.12 macOS requirements](https://doc.qt.io/qt-6.12/macos.html)
 
 See [CONTRIBUTING.md](../CONTRIBUTING.md) for automated tests and the playback acceptance checklist.
-Application changes reviewed through upstream `6482a5f` (2026-11-14) are recorded
+Application changes reviewed through upstream `d8cf8516` (2026-12-20) and selected open PRs are recorded
 in [UPSTREAM.md](../UPSTREAM.md); that sync does not change the dependency pins above.
 
 ## Bundled Windows Subtitle Fonts

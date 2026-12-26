@@ -4,8 +4,7 @@
 #include <QStringList>
 #include <algorithm>
 
-QString chromiumFlags(const QString& existing, bool disableGpu, bool disablePinch,
-                      bool ignoreCertificateErrors)
+QString chromiumFlags(const QString& existing, const ChromiumFlagsOptions& options)
 {
   const QStringList supplied = QProcess::splitCommand(existing);
   const auto hasSwitch = [&supplied](const QString& name) {
@@ -18,11 +17,25 @@ QString chromiumFlags(const QString& existing, bool disableGpu, bool disablePinc
   if (!hasSwitch("--lang"))
     added << "--lang=zh-CN";
 
-  if (disableGpu && !hasSwitch("--disable-gpu"))
+  const bool gpuDisabled = options.disableGpu || hasSwitch("--disable-gpu");
+  if (options.disableGpu && !hasSwitch("--disable-gpu"))
     added << "--disable-gpu";
-  else if (!disableGpu && !hasSwitch("--disable-gpu") && !hasSwitch("--disable-gpu-rasterization")
-           && !hasSwitch("--enable-gpu-rasterization"))
-    added << "--enable-gpu-rasterization";
+
+  if (!gpuDisabled)
+  {
+    if (options.disableGpuCompositing && !hasSwitch("--disable-gpu-compositing"))
+      added << "--disable-gpu-compositing";
+
+    const bool hasRasterSwitch = hasSwitch("--enable-gpu-rasterization")
+                                 || hasSwitch("--disable-gpu-rasterization");
+    if (!hasRasterSwitch)
+    {
+      if (options.gpuRasterization == "enabled")
+        added << "--enable-gpu-rasterization";
+      else if (options.gpuRasterization == "disabled")
+        added << "--disable-gpu-rasterization";
+    }
+  }
 
   QStringList disabledFeatures;
   const QString featureSwitch = "--disable-features=";
@@ -39,10 +52,21 @@ QString chromiumFlags(const QString& existing, bool disableGpu, bool disablePinc
   disabledFeatures.removeDuplicates();
   added << featureSwitch + disabledFeatures.join(',');
 
-  if (disablePinch && !hasSwitch("--disable-pinch"))
+  if (options.disablePinch && !hasSwitch("--disable-pinch"))
     added << "--disable-pinch";
-  if (ignoreCertificateErrors && !hasSwitch("--ignore-certificate-errors"))
+  if (options.ignoreCertificateErrors && !hasSwitch("--ignore-certificate-errors"))
     added << "--ignore-certificate-errors";
+
+  if (options.jsHeapLimitMB > 0 && !hasSwitch("--js-flags"))
+    added << QString("--js-flags=--max-old-space-size=%1").arg(options.jsHeapLimitMB);
+
+  if (options.availablePointerTypes != 0 && options.primaryPointerType != 0
+      && !hasSwitch("--blink-settings"))
+  {
+    added << QString("--blink-settings=primaryPointerType=%1,availablePointerTypes=%2")
+               .arg(options.primaryPointerType)
+               .arg(options.availablePointerTypes);
+  }
 
   // Preserve quoting in user-supplied flags such as --js-flags="... ...".
   return existing.isEmpty() ? added.join(' ') : existing + ' ' + added.join(' ');

@@ -12,6 +12,7 @@
 #include <QtWebEngineCore/QWebEngineScript>
 #include <QCommandLineOption>
 #include <QDebug>
+#include <QDir>
 #include <QSettings>
 
 #include "shared/Names.h"
@@ -40,8 +41,11 @@
 #include "SignalManager.h"
 #endif
 
-#if defined(Q_OS_WIN) && defined(_M_X64)
+#ifdef Q_OS_WIN
 #include <windows.h>
+#endif
+
+#if defined(Q_OS_WIN) && defined(_M_X64)
 #include <delayimp.h>
 #include <cstdio>
 #include <cstring>
@@ -218,10 +222,6 @@ int main(int argc, char *argv[])
         qputenv("QSG_RHI_DISABLE_DISK_CACHE", "1");
 #endif
     }
-
-    detectOpenGLEarly();
-    QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
-    QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
 
     if (parser.isSet("help"))
     {
@@ -415,11 +415,70 @@ int main(int argc, char *argv[])
     }
 #endif
 
-    QVariant allowZoom = SettingsComponent::readPreinitValue(SETTINGS_SECTION_MAIN, "allowBrowserZoom");
+    auto readPreinitBool = [](const char* key, bool defaultValue) {
+      QVariant value = SettingsComponent::readPreinitValue(SETTINGS_SECTION_MAIN, key);
+      return value.typeId() == QMetaType::Bool ? value.toBool() : defaultValue;
+    };
+
+#ifdef Q_OS_WIN
+    // Direct3D 11 lets mpv decode with d3d11va zero-copy and run d3d11vpp (VSR).
+    // Honor main.useOpenGL (or JELLYFIN_USE_OPENGL=1) as an explicit OpenGL fallback.
+    const bool useOpenGL = readPreinitBool("useOpenGL", false)
+                           || qEnvironmentVariable("JELLYFIN_USE_OPENGL") == "1";
+    if (useOpenGL)
+    {
+      detectOpenGLEarly();
+      QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
+    }
+    else
+    {
+      QQuickWindow::setGraphicsApi(QSGRendererInterface::Direct3D11);
+    }
+#else
+    detectOpenGLEarly();
+    QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
+#endif
+    QCoreApplication::setAttribute(Qt::AA_ShareOpenGLContexts);
+
+    ChromiumFlagsOptions flagOptions;
+    const bool webGpu = readPreinitBool("webGpuAcceleration", true) && !parser.isSet("disable-gpu");
+    flagOptions.disableGpu = !webGpu;
+    flagOptions.disableGpuCompositing = webGpu && !readPreinitBool("webGpuCompositing", true);
+
+    const QVariant gpuRasterizationValue = SettingsComponent::readPreinitValue(SETTINGS_SECTION_MAIN, "webGpuRasterization");
+    flagOptions.gpuRasterization = gpuRasterizationValue.typeId() == QMetaType::QString
+                                     ? gpuRasterizationValue.toString()
+                                     : QStringLiteral("default");
+
+    flagOptions.disablePinch = !readPreinitBool("allowBrowserZoom", true);
+    flagOptions.ignoreCertificateErrors = parser.isSet("ignore-certificate-errors");
+
+    // Without a limit V8 sizes the JS heap from physical RAM; 0 means no limit.
+    const QVariant jsHeapValue = SettingsComponent::readPreinitValue(SETTINGS_SECTION_MAIN, "jsHeapLimit");
+    bool jsHeapLimitSet = false;
+    int jsHeapLimitMB = (jsHeapValue.isValid() && !jsHeapValue.isNull())
+                          ? jsHeapValue.toInt(&jsHeapLimitSet)
+                          : 0;
+    if (!jsHeapLimitSet)
+      jsHeapLimitMB = 128;
+    flagOptions.jsHeapLimitMB = jsHeapLimitMB;
+
+#ifdef Q_OS_WIN
+    // On Windows QtWebEngine can report no pointer device at all to the page,
+    // hiding horizontal scroll arrows and disabling mouse dragging in jellyfin-web.
+    // Values are Blink's PointerType bits: 2 = coarse (touch), 4 = fine (mouse).
+    const bool hasMouse = GetSystemMetrics(SM_MOUSEPRESENT) != 0;
+    const bool hasTouch = GetSystemMetrics(SM_MAXIMUMTOUCHES) > 0;
+    const int availablePointers = (hasMouse ? 4 : 0) | (hasTouch ? 2 : 0);
+    if (availablePointers != 0)
+    {
+      flagOptions.primaryPointerType = hasMouse ? 4 : 2;
+      flagOptions.availablePointerTypes = availablePointers;
+    }
+#endif
+
     qputenv("QTWEBENGINE_CHROMIUM_FLAGS",
-            chromiumFlags(qEnvironmentVariable("QTWEBENGINE_CHROMIUM_FLAGS"),
-                          parser.isSet("disable-gpu"), allowZoom.isValid() && !allowZoom.toBool(),
-                          parser.isSet("ignore-certificate-errors")).toUtf8());
+            chromiumFlags(qEnvironmentVariable("QTWEBENGINE_CHROMIUM_FLAGS"), flagOptions).toUtf8());
 
     if (parser.isSet("remote-debugging-port"))
       qputenv("QTWEBENGINE_REMOTE_DEBUGGING", parser.value("remote-debugging-port").toUtf8());
@@ -479,6 +538,21 @@ int main(int argc, char *argv[])
 
     SettingsComponent::Get().setCommandLineValues(parser.optionNames());
 
+    // A server was deleted last run. Qt can't clear the HTTP cache or service workers per
+    // origin, and clearHttpCache() resets the profile network, so drop them all before loading.
+    const Profile& profile = ProfileManager::activeProfile();
+    QSettings serverState(profile.dataDir("serverState.ini"), QSettings::IniFormat);
+    if (serverState.value("clearWebCachesAtStart").toBool())
+    {
+      // A missing folder counts as removed
+      bool removed = QDir(profile.cacheDir("QtWebEngine") + "/Cache").removeRecursively();
+      removed = QDir(profile.dataDir("QtWebEngine") + "/Service Worker").removeRecursively() && removed;
+      if (removed)
+        serverState.setValue("clearWebCachesAtStart", false);
+      else
+        qWarning() << "Could not remove all of the HTTP cache and service workers of the web view, trying again at the next start";
+    }
+
     // Set user agent now that SystemComponent is available
     QWebEngineProfile::defaultProfile()->setHttpUserAgent(SystemComponent::Get().getUserAgent());
 
@@ -486,6 +560,8 @@ int main(int argc, char *argv[])
     QQmlApplicationEngine *engine = Globals::Engine();
 
     Globals::SetContextProperty("components", &ComponentManager::Get().getQmlPropertyMap());
+    // State that only the app writes, like the server list (webview.qml)
+    Globals::SetContextProperty("serverStateFile", QUrl::fromLocalFile(serverState.fileName()));
 
     // the only way to detect if QML parsing fails is to hook to this signal and then see
     // if we get a valid object passed to it. Any error messages will be reported on stderr
@@ -521,11 +597,15 @@ int main(int argc, char *argv[])
           if (event->type() == QEvent::Show) {
             Qt::WindowFlags flags = win->flags();
 
-            // Only fix WebEngineView dropdowns (Tool + FramelessWindowHint + WindowStaysOnTopHint)
-            // Don't touch other windows (e.g., MPV-related)
-            bool isWebEnginePopup = (flags & Qt::WindowType_Mask) == Qt::Tool &&
-                                     (flags & Qt::FramelessWindowHint) &&
-                                     (flags & Qt::WindowStaysOnTopHint);
+            // WebEngine <select> popups: frameless, always-on-top, WindowDoesNotAcceptFocus;
+            // type varies by Qt version (Tool, Popup, or ToolTip on Qt >= 6.11).
+            const auto windowType = flags & Qt::WindowType_Mask;
+            bool isWebEnginePopup = (windowType == Qt::Tool ||
+                                     windowType == Qt::Popup ||
+                                     windowType == Qt::ToolTip) &&
+                                    (flags & Qt::FramelessWindowHint) &&
+                                    (flags & Qt::WindowStaysOnTopHint) &&
+                                    (flags & Qt::WindowDoesNotAcceptFocus);
 
             if (!isWebEnginePopup) {
               return QObject::eventFilter(obj, event);
@@ -539,9 +619,9 @@ int main(int argc, char *argv[])
               win->setModality(Qt::NonModal);
             }
 
-            // WebEngineView creates popups with Qt::Tool | WindowDoesNotAcceptFocus
-            // which prevents interaction. Change to Qt::Popup to accept focus.
-            flags &= ~Qt::Tool;
+            // Make it a focusable Qt::Popup. Clear the whole type mask because
+            // "&= ~Qt::Tool" leaves Qt::ToolTip unchanged.
+            flags &= ~Qt::WindowType_Mask;
             flags |= Qt::Popup;
             flags &= ~Qt::WindowDoesNotAcceptFocus;
             win->setFlags(flags);

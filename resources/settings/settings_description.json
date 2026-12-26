@@ -83,7 +83,7 @@
       {
         "value": "useOpenGL",
         "display_name": "Use OpenGL",
-        "help": "Controls display method.",
+        "help": "Use desktop OpenGL instead of Direct3D 11 on Windows. Turn this on only if Direct3D 11 has driver issues; Video Super Resolution requires Direct3D 11. This setting requires an application restart to take effect.",
         "default": false,
         "platforms": [ "windows" ]
       },
@@ -180,6 +180,42 @@
         "display_name": "Allow Browser Zoom",
         "help": "Allows zooming the web interface using Ctrl+Plus/Minus, Ctrl+Scroll, or pinch-to-zoom. Changing this setting requires an application restart for pinch-to-zoom.",
         "default": true
+      },
+      {
+        "value": "webGpuAcceleration",
+        "display_name": "Web Interface GPU Acceleration",
+        "help": "Lets the web interface use the graphics card. Turn it off if the web interface shows graphics problems or uses too much memory with your graphics driver. Video playback is not affected. This setting requires an application restart to take effect.",
+        "default": true
+      },
+      {
+        "value": "webGpuCompositing",
+        "display_name": "Web Interface GPU Compositing",
+        "help": "Puts the web interface together on the graphics card. Turn it off if the web interface uses too much memory with your graphics driver; the graphics card still draws it. This setting requires an application restart to take effect.",
+        "default": true
+      },
+      {
+        "value": "webGpuRasterization",
+        "display_name": "Web Interface GPU Rasterization",
+        "help": "Draws the web interface's text and images on the graphics card. Default lets the web engine decide. This setting requires an application restart to take effect.",
+        "default": "default",
+        "possible_values": [
+          [ "default", "Default" ],
+          [ "enabled", "On" ],
+          [ "disabled", "Off" ]
+        ]
+      },
+      {
+        "value": "jsHeapLimit",
+        "display_name": "Web Interface Memory Limit",
+        "help": "Limits the JavaScript memory of the web interface, so unused memory is freed sooner. Choose a higher limit if the web interface turns blank with a very large library. This setting requires an application restart to take effect.",
+        "default": 128,
+        "possible_values": [
+          [ 64, "64 MB" ],
+          [ 128, "128 MB" ],
+          [ 256, "256 MB" ],
+          [ 512, "512 MB" ],
+          [ 0, "No limit" ]
+        ]
       }
     ]
   },
@@ -317,6 +353,18 @@
         "help": "Enables deinterlacing. The default is disabled.",
         "default": false,
         "platforms_excluded": "oe_rpi"
+      },
+      {
+        "value": "super_resolution",
+        "display_name": "Video Super Resolution",
+        "help": "Lets the graphics driver upscale SDR video to the window size.\n\n- NVIDIA RTX Video: needs an RTX GPU and \"RTX Video Enhancement - Super Resolution\" on in the NVIDIA app or control panel.\n- Intel VSR: Intel Arc / Iris Xe graphics.\n\nRequires Direct3D 11 (Use OpenGL off) and forces full hardware decoding (d3d11va) while on. HDR video is left alone.",
+        "default": "disabled",
+        "possible_values": [
+          [ "disabled", "Disabled" ],
+          [ "nvidia", "NVIDIA RTX Video" ],
+          [ "intel", "Intel VSR" ]
+        ],
+        "platforms": [ "windows" ]
       },
       {
         "value": "prefer_transcode_to_h265",

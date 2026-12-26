@@ -298,6 +298,7 @@ void TestSystemComponent::replacingPendingRequest()
   QVERIFY(results.first().at(1).toBool());
   QCOMPARE(results.first().at(2).toString(), nextUrl);
   QCOMPARE(results.first().at(3).toString(), QString("next-attempt"));
+  QCOMPARE(results.first().at(4).toString(), QString("test-server"));
   QVERIFY(!system.m_connectivityCheckReply);
   QVERIFY(!system.m_resolveUrlReply);
   QVERIFY(!system.m_connectivityRetryTimer->isActive());
@@ -395,7 +396,7 @@ void TestSystemComponent::totalDeadline()
   }
   system.m_connectivityDeadline.start(0);
   QTRY_COMPARE(results.size(), 1);
-  QCOMPARE(results.first(), QVariantList({server.url(), false, invalidInfo ? "invalidResponse" : "timedOut", "original"}));
+  QCOMPARE(results.first(), QVariantList({server.url(), false, invalidInfo ? "invalidResponse" : "timedOut", "original", QString()}));
   QVERIFY(!system.m_connectivityRetryTimer->isActive());
   QVERIFY(!system.m_resolveUrlReply);
   QVERIFY(!system.m_connectivityCheckReply);
@@ -405,6 +406,7 @@ void TestSystemComponent::totalDeadline()
   QTRY_COMPARE(results.size(), 2);
   QVERIFY(results.last().at(1).toBool());
   QCOMPARE(results.last().at(3).toString(), QString("retry"));
+  QCOMPARE(results.last().at(4).toString(), QString("recovered"));
   QVERIFY(!system.m_connectivityDeadline.isActive());
 }
 

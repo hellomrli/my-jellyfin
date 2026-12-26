@@ -562,6 +562,17 @@
                 src: this._currentSrc
             };
 
+            // When playback ends without tearing down the dialog (e.g. autoplay
+            // disabled with a next episode queued), restore the backdrop and
+            // re-enable page scrolling; createMediaElement() disables scrolling
+            // again when the next item starts.
+            const dlg = this._videoDialog;
+            const backdropUrl = this._currentPlayOptions?.backdropUrl;
+            if (dlg && backdropUrl) {
+                dlg.style.backgroundImage = `url('${backdropUrl}')`;
+            }
+            document.body.classList.remove('hide-scroll');
+
             this.events.trigger(this, 'stopped', [stopInfo]);
 
             this._currentTime = null;

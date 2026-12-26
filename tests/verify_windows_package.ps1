@@ -24,6 +24,7 @@ function Assert-Package([string]$directory) {
         "plugins/platforms/qwindows.dll", "qml/QtWebEngine/qmldir",
         "qml/QtWebEngine/ControlsDelegates/qmldir", "qml/QtWebEngine/ControlsDelegates/ToolTip.qml",
         "qml/QtWebEngine/ControlsDelegates/ConfirmDialog.qml", "qml/QtWebEngine/ControlsDelegates/qtwebenginequickdelegatesplugin.dll",
+        "qml/QtCore/qmldir", "qml/QtCore/qtqmlcoreplugin.dll",
         "qml/QtQuick/qmldir", "resources/icudtl.dat",
         "resources/qtwebengine_resources.pak", "qt.conf", "LICENSE"
     )) {
