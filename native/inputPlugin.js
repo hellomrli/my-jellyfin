@@ -14,7 +14,10 @@ const remap = {
 }
 
 class inputPlugin {
-    constructor({ inputManager, playbackManager }) {
+    constructor({ inputManager, playbackManager, toast }) {
+        // Used by serverSwitch.js and OriginStorage.qml
+        window.jmpPlaybackManager = playbackManager;
+        window.jmpToast = toast;
         this.name = 'Input Plugin';
         this.type = 'input';
         this.id = 'inputPlugin';
@@ -223,7 +226,7 @@ class inputPlugin {
                 });
 
                 window.Events.on(player, 'playing', () => {
-                    api.player.notifyPlaybackState('Playing');
+                    api.player.notifyPlaybackState('Playing', Boolean(playbackManager.isPlayingVideo?.(player)));
 
                     updateQueueState();
 
@@ -259,7 +262,7 @@ class inputPlugin {
                 });
 
                 window.Events.on(player, 'pause', () => {
-                    api.player.notifyPlaybackState('Paused');
+                    api.player.notifyPlaybackState('Paused', false);
                     api.player.notifyRateChange(0.0);
 
                     if (this.durationCheckInterval) {

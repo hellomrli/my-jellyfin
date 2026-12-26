@@ -40,7 +40,7 @@ target_include_directories(test_displaymanager PRIVATE ${TEST_INCLUDE_DIRS})
 target_compile_definitions(test_displaymanager PRIVATE ${TEST_COMPILE_DEFS})
 add_test(NAME test_displaymanager COMMAND test_displaymanager)
 
-foreach(TEST_NAME windowmanager chromiumflags playercomponent)
+foreach(TEST_NAME windowmanager chromiumflags playercomponent powercomponent)
   add_executable(test_${TEST_NAME} test_${TEST_NAME}.cpp)
   target_link_libraries(test_${TEST_NAME} jmp_core Qt6::Test)
   target_include_directories(test_${TEST_NAME} PRIVATE ${TEST_INCLUDE_DIRS})

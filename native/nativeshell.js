@@ -64,19 +64,7 @@ window.NativeShell = {
 function getDeviceProfile() {
     const CodecProfiles = [];
 
-    if (jmpInfo.settings.video.force_transcode_dovi) {
-        CodecProfiles.push({
-            'Type': 'Video',
-            'Conditions': [
-                {
-                    'Condition': 'NotEquals',
-                    'Property': 'VideoRangeType',
-                    'Value': 'DOVI'
-                }
-            ]
-        });
-    }
-
+    // The server lets the first matching profile set the transcode range type, so the wider DOVI exclusion must not precede SDR-only.
     if (jmpInfo.settings.video.force_transcode_hdr) {
         CodecProfiles.push({
             'Type': 'Video',
@@ -85,6 +73,17 @@ function getDeviceProfile() {
                     'Condition': 'Equals',
                     'Property': 'VideoRangeType',
                     'Value': 'SDR'
+                }
+            ]
+        });
+    } else if (jmpInfo.settings.video.force_transcode_dovi) {
+        CodecProfiles.push({
+            'Type': 'Video',
+            'Conditions': [
+                {
+                    'Condition': 'NotEquals',
+                    'Property': 'VideoRangeType',
+                    'Value': 'DOVI'
                 }
             ]
         });
@@ -178,7 +177,12 @@ function getDeviceProfile() {
                 'Type': 'Video',
                 'Protocol': 'hls',
                 'AudioCodec': 'aac,mp3,ac3,opus,vorbis',
-                'VideoCodec': jmpInfo.settings.video.allow_transcode_to_hevc
+                // force_transcode_hevc blocks HEVC with a 'Width Equals 0'
+                // codec profile. If HEVC were also a transcode target, the
+                // server would apply that profile to the transcode and set
+                // MaxWidth=0, disabling scaling (force_transcode_4k ignored).
+                'VideoCodec': jmpInfo.settings.video.allow_transcode_to_hevc &&
+                    !jmpInfo.settings.video.force_transcode_hevc
                     ? (
                         jmpInfo.settings.video.prefer_transcode_to_h265
                             ? 'h265,hevc,h264,mpeg4,mpeg2video'
@@ -213,6 +217,8 @@ function getDeviceProfile() {
 }
 
 async function createApi() {
+    // OriginStorage.qml's hidden page has no web channel
+    if (location.pathname === '/jellyfin-desktop-storage') return new Promise(() => {});
     // Can't append script until document exists
     await new Promise(resolve => {
         document.addEventListener('DOMContentLoaded', resolve);

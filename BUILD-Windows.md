@@ -1,13 +1,12 @@
 # Windows 本地构建说明
 
-本仓库是 jellyfin-desktop 的修改版，版本号见 [`VERSION`](VERSION)（当前 `2.0.6-Lain`）。
+本仓库是 jellyfin-desktop 的修改版，版本号见 [`VERSION`](VERSION)（当前 `2.0.7-Lain`）。
 
-本轮正式版的名称与 Git 标签采用 `v2.0.6-Lain自用版`。中文用于 GitHub 发布名称和标签；
-程序内部版本号及安装包文件名保留 ASCII，Windows 数值版本信息为 `2.0.6.0`。
-本轮修复连接超时、窗口尺寸和音频直通，保留本分支 Qt Core 配置，
-配套 WebEngine 使用同一下载渠道内 2026-11-11 更新的组件。已发布的 `2.0.4-Lain` 仍使用当时的 WebEngine RC 包。
+本轮正式版的名称与 Git 标签采用 `v2.0.7-Lain自用版`。中文用于 GitHub 发布名称和标签；
+程序内部版本号及安装包文件名保留 ASCII，Windows 数值版本信息为 `2.0.7.0`。
+本轮同步上游至 `d8cf8516` 并吸收同期高价值 Open PR（Windows Direct3D 11 渲染与视频超分、多服务器切换隔离、Web GPU 与 JS 堆内存设置、指针设备检测、HDR/HEVC 转码修复及音乐播放允许息屏），保留本分支 Qt 6.12.0、Noto 字幕字体与连接加固配置。
 
-## 当前依赖与验证范围（2026-11-27）
+## 当前依赖与验证范围（2026-12-26）
 
 - 默认 Qt 为 **6.12.0**，版本统一保存在 [`dev/qt-version.txt`](dev/qt-version.txt)，本地脚本与 CI 共用。
 - 配套 Qt WebEngine 的官方标记已更新为 **`6.140.0`**，去掉 RC 后缀，包发布日期为 2026-11-11，
@@ -19,7 +18,7 @@
 - libmpv 跟随上游更新至 `20261108-git-55d3feb45c`，保留 x86_64-v3 主版本与 x86_64 回退 DLL。
 - 内置 Noto Sans CJK SC / Noto Serif CJK SC 常规与粗体字幕字体，使用固定上游提交及 SHA-256 校验，
   字体原文件和 SIL OFL 1.1 许可证均随包附带，不修改系统字体。来源见 [`dev/fonts.json`](dev/fonts.json)。
-- 已核对上游 `v2.1.0-pre2`，保留本地版本、字幕字体、音轨映射、Qt 选择和 Windows 发布策略。取舍见 [UPSTREAM.md](UPSTREAM.md)。
+- 已核对上游至 `d8cf8516`（2026-12-20）并适配同期高价值 Open PR，保留本地版本、字幕字体、音轨映射、Qt 选择和 Windows 发布策略。取舍见 [UPSTREAM.md](UPSTREAM.md)。
 - `2.0.4-Lain` 的验证记录包括 Linux 上 Qt 6.12.0 全量编译、自动测试和本地播放冒烟测试，以及 Windows Qt/MPV 下载清单核对。
   本轮本地验证单独记录于 [UPSTREAM.md](UPSTREAM.md)，Windows 发布结果以对应 Actions 记录为准。
   Windows/MSVC 构建、单元测试、独立安装包播放及安装/卸载由本仓库 Actions 在 Windows 上验证，
@@ -130,8 +129,8 @@ ninja -C build windows_all
 测试时将所选 Qt 的 `bin/` 和 MPV DLL 目录加入 PATH，再运行 `ctest --test-dir build --output-on-failure`。
 推荐流程中的 `test.bat` 会自动设置这些路径。打包产物在 `build/` 下：
 
-- `JellyfinDesktop-2.0.6-Lain-x64.exe` —— Inno Setup 安装包
-- `JellyfinDesktop-2.0.6-Lain-x64.zip` —— 便携版
+- `JellyfinDesktop-2.0.7-Lain-x64.exe` —— Inno Setup 安装包
+- `JellyfinDesktop-2.0.7-Lain-x64.zip` —— 便携版
 - `output/` —— 可直接运行的目录（`Jellyfin Desktop.exe` + Qt/libmpv 等 DLL）
 
 ## 5. 已知坑
@@ -140,8 +139,7 @@ ninja -C build windows_all
   更换到新的安装目录或重跑 `setup.bat`。安装失败会报错，不会偷偷回退到旧 WebEngine。
 - **内存增长**：本次修复的是播放适配层的重复信号监听和内置 MpvQt 的输入参数内存泄漏，
   不代表 Qt 的所有问题（包括 QTBUG-141377）都已解决。长时间播放仍需观察，出现回归可显式切换 Qt 版本对比。
-- **黑屏/白屏**：可用 `dev\windows\run.bat --disable-gpu --log-level debug` 排查 WebEngine GPU 加速，
-  这不等于关闭 MPV 硬件解码；MPV 的硬解设置需单独调整。
+- **黑屏/白屏或显卡兼容排查**：可在客户端设置中关闭 **Web Interface GPU Acceleration / Compositing** 或开启 **Use OpenGL**（均需重启生效），也可用 `dev\windows\run.bat --disable-gpu --log-level debug` 或设置 `JELLYFIN_USE_OPENGL=1` 排查；关闭 WebEngine GPU 加速不等于关闭 MPV 硬件解码，MPV 硬解设置需单独调整。
 - **`ninja: error: loading 'build.ninja'`**：说明 CMake 配置没成功、或 `ninja` 没在 `build` 目录里跑。
   上游用 `cd build && ninja`，本仓库用 `-B build` + `ninja -C build`，两者不要混用。
 - **`external/mpvqt` 不再走 submodule**：本仓库把它按普通文件提交了，克隆后不需要

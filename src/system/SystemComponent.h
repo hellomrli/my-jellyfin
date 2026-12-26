@@ -5,6 +5,8 @@
 #include <QTimer>
 #include <QNetworkReply>
 #include <QNetworkAccessManager>
+#include <QNetworkCookie>
+#include <QWebEngineCookieStore>
 #include <QJSValue>
 #include "utils/Utils.h"
 #include "Paths.h"
@@ -43,7 +45,14 @@ public:
 
   Q_INVOKABLE void checkServerConnectivity(QString url, QString requestId = QString());
   Q_INVOKABLE void cancelServerConnectivity();
-  Q_SIGNAL void serverConnectivityResult(QString url, bool success, QString result, QString requestId);
+  // Before the web client is loaded from another server
+  Q_INVOKABLE void resetConnections();
+  Q_SIGNAL void connectionsReset();
+  // serverId: the Id reported by /System/Info/Public
+  Q_SIGNAL void serverConnectivityResult(QString url, bool success, QString result, QString requestId, QString serverId = QString());
+  // A page's server list; webview.qml decides what to keep
+  Q_INVOKABLE void reportServers(const QString& servers) { emit serversReported(servers); }
+  Q_SIGNAL void serversReported(const QString& servers);
 
   static QString extractBaseUrl(const QString& url);
   Q_INVOKABLE static QString urlForLog(const QUrl& url);
@@ -112,6 +121,11 @@ public:
 
   QSslConfiguration getSSLConfiguration();
 
+protected:
+  // For OriginStorage.qml only: the web channel skips methods that are not public
+  Q_INVOKABLE void watchCookies(QObject* profile);
+  Q_INVOKABLE void deleteCookies(const QString& host);
+
 private Q_SLOTS:
   void updateInfoHandler(QNetworkReply* reply);
 
@@ -135,6 +149,8 @@ private:
   void runConnectivityAttempt();
 
   QNetworkAccessManager* m_networkManager;
+  QWebEngineCookieStore* m_cookieStore = nullptr;
+  QList<QNetworkCookie> m_cookies;
   PlatformType m_platformType;
   PlatformArch m_platformArch;
   bool m_doLogMessages;
